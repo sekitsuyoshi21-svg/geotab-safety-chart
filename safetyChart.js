@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
@@ -419,7 +419,11 @@ geotab.addin.safetyChart = function () {
     demo = isDemo; api = a; state = s; root = $('safetyChart');
     var badge = $('sc-source'); badge.textContent = (demo ? 'デモ' : 'ライブ') + ' v' + VERSION; badge.className = 'sc-badge' + (demo ? ' demo' : '');
     var ready = demo ? Promise.resolve() : new Promise(function (res) {
-      api.getSession(function (sess) { storageKey = 'safetyChart:' + sess.database; res(); }, function () { res(); });
+      // v1.0.2：getSession の2つ目は「新しくログインし直すか」の指定。ここに関数を渡すとログインし直しになり、
+      //   返事が来ないまま MyGeotab の読み込み中の表示が続いたため、1つ目だけ渡す。念のため3秒で先へ進む
+      var done = false, fin = function () { if (!done) { done = true; res(); } };
+      try { api.getSession(function (sess) { if (sess && sess.database) storageKey = 'safetyChart:' + sess.database; fin(); }); } catch (e) { fin(); }
+      setTimeout(fin, 3000);
     });
     return ready.then(function () {
       var d = load('days', null); if (d) $('sc-days').value = d;
@@ -432,7 +436,8 @@ geotab.addin.safetyChart = function () {
   }
 
   return {
-    initialize: function (a, s, callback) { start(false, a, s).then(function () { callback(); }); },
+    // MyGeotab は callback が呼ばれるまで画面を「読み込み中」にするため、失敗しても必ず呼ぶ
+    initialize: function (a, s, callback) { start(false, a, s).then(function () { callback(); }, function () { callback(); }); },
     focus: function (a, s) { api = a; state = s; refresh(); },
     blur: function () { $('sc-tip').hidden = true; },
     _standalone: function () { start(true, null, null).then(refresh); }
