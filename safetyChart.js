@@ -10,51 +10,49 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
-  // 上から順にルール名と照らし合わせる。color がある8項目はグラフで色分けし、それ以外は「その他」にまとめる。
-  // 色は項目ごとに固定（選び方や件数の順位で色が変わらないようにする）。
+  // v1.2.0：ビデオイベント画面の分類のうち、利用者が選んだ15項目を、それぞれ別の色で表示する（「その他」にはまとめない）。
+  //   対象外：ボタン押下・車内調整推奨・道路調整推奨・道路調整必要・システム生成・却下されたイベント（EXCLUDE_RE）
+  //   前方衝突警告・車線逸脱はビデオイベント画面の分類にないため数えない。
+  // 色は項目ごとに固定（件数の順位や表示・非表示で色が変わらないようにする）。積み上げで隣り合う項目は違う系統の色にしている。
   var CATS = [
-    { key: 'cover',    label: 'カバー取り外し',             re: /cover\s*removed|カバー/i,                       status: true },
-    { key: 'cabin',    label: '車内遮断',                   re: /cabin\s*camera\s*obstruct|車内.*遮/i,           status: true },
-    { key: 'roadadj',  label: '道路調整推奨',               re: /road\s*camera\s*adjust|道路.*調整/i,            status: true },
-    { key: 'dismount', label: 'ドライブレコーダー取り外し', re: /dismount|取り外し/i,                             status: true },
-    { key: 'button',   label: 'ボタン押下',                 re: /button|ボタン/i,                                status: true },
-    { key: 'tailgate', label: '車間距離不足',   color: '#257de0', re: /tailgat|close\s*following|車間/i },
-    { key: 'stop',     label: '一時停止不停止', color: '#f47230', re: /rolling\s*stop|一時停止/i },
-    { key: 'distract', label: '脇見',           color: '#00b894', re: /distract|脇見/i },
-    { key: 'lookdown', label: '視線下向き',     color: '#f2a600', re: /look(ing)?\s*down|視線/i },
-    { key: 'phone',    label: 'スマートフォン', color: '#ee7fac', re: /phone|スマ|携帯/i },
-    { key: 'yawn',     label: 'あくび',         color: '#008a17', re: /yawn|あくび/i },
-    { key: 'drink',    label: '食事と飲み物',   color: '#6a4ce2', re: /drink|eating|飲食|食事/i },
-    { key: 'fcw',      label: '前方衝突警告',   color: '#ec4647', re: /forward\s*collision|near\s*collision|衝突警告/i },
-    { key: 'headturn', label: '頭部回転',       re: /head\s*(turn|rotat)|頭部/i },
-    { key: 'fatigue',  label: '居眠り・疲労',   re: /fatigue|drows|居眠り|疲労/i },
-    { key: 'smoke',    label: '喫煙',           re: /smok|喫煙/i },
-    { key: 'seatbelt', label: 'シートベルト',   re: /camera.*seat\s*belt|no\s*seat\s*belt/i },
-    { key: 'lane',     label: '車線逸脱',       re: /lane\s*depart|車線/i },
-    { key: 'speedsign',label: '速度標識',       re: /speed\s*sign|速度標識/i }
+    { key: 'tailgate', label: '車間距離不足',               color: '#257de0', re: /tailgat|close\s*following|車間/i },
+    { key: 'stop',     label: '一時停止不停止',             color: '#f47230', re: /rolling\s*stop|一時停止/i },
+    { key: 'distract', label: '脇見',                       color: '#00b894', re: /distract|脇見/i },
+    { key: 'lookdown', label: '視線下向き',                 color: '#6a4ce2', re: /look(ing)?\s*down|視線/i },
+    { key: 'headturn', label: '頭部回転',                   color: '#f2a600', re: /head\s*(turn|rotat)|頭部/i },
+    { key: 'phone',    label: 'スマートフォン',             color: '#ec4647', re: /phone|スマ|携帯/i },
+    { key: 'seatbelt', label: 'シートベルト',               color: '#0f4a96', re: /camera.*seat\s*belt|no\s*seat\s*belt|シートベルト/i },
+    { key: 'yawn',     label: 'あくび',                     color: '#008a17', re: /yawn|あくび/i },
+    { key: 'drink',    label: '食事と飲み物',               color: '#ee7fac', re: /drink|eating|飲食|食事/i },
+    { key: 'smoke',    label: '喫煙',                       color: '#8a5a2b', re: /smok|喫煙/i },
+    { key: 'fatigue',  label: '疲労',                       color: '#3fb0d9', re: /fatigue|drows|居眠り|疲労/i },
+    { key: 'eyerub',   label: '目こすり',                   color: '#b8378a', re: /eye\s*rub|rubbing|目こすり/i },
+    { key: 'dismount', label: 'ドライブレコーダー取り外し', color: '#5b8c00', re: /dismount|取り外し/i },
+    { key: 'cabin',    label: '車内遮断',                   color: '#7f8c9a', re: /cabin\s*camera\s*obstruct|車内.*遮/i },
+    { key: 'speedsign',label: '速度標識',                   color: '#c2410c', re: /speed\s*sign|速度標識/i }
   ];
-  var OTHER = { key: 'other', label: 'その他', color: '#9c9c9c' };
+  var EXCLUDE_RE = /button|ボタン|adjust|調整|cover\s*removed|カバー|system|システム|dismissed|却下/i;
   var CAT_BY_KEY = {}; CATS.forEach(function (c) { CAT_BY_KEY[c.key] = c; });
   var ME_RE = /^\s*ME(?![a-z])|mobileye|モービルアイ/i;
   var DEDUPE_MS = 15000;   // 同じ車両・同じ項目で15秒以内（新旧ルールの重複）は1件にまとめる
 
   function catOfRule(name) {
     name = String(name || '');
-    if (ME_RE.test(name)) return null;
+    if (ME_RE.test(name) || EXCLUDE_RE.test(name)) return null;
     for (var i = 0; i < CATS.length; i++) if (CATS[i].re.test(name)) return CATS[i];
     return null;
   }
-  function seriesOf(cat) { return cat.color ? cat : OTHER; }
-  var SERIES = CATS.filter(function (c) { return c.color; }).concat([OTHER]);
+  function seriesOf(cat) { return cat; }
+  var SERIES = CATS;
 
   // ---------- 状態 ----------
   var api = null, state = null, demo = false, bound = false, loading = false;
   var data = null;            // { events, devices, drivers, from, to, prevFrom, days }
-  var view = { hidden: {}, by: 'driver', group: '', driver: '', device: '', status: false };
+  var view = { hidden: {}, by: 'driver', group: '', driver: '', device: '' };
   var storageKey = 'safetyChart:demo';
   var root = null;
 
@@ -112,7 +110,8 @@ geotab.addin.safetyChart = function () {
             events.push({ t: +new Date(e.activeFrom), devId: dv, drvId: idOf(e.driver), cat: x.cat });
           });
         });
-        var out = { events: dedupe(events), devices: devices, drivers: drivers };
+        var out = { events: dedupe(events), devices: devices, drivers: drivers, hasRule: {} };
+        sel.forEach(function (x) { out.hasRule[x.cat.key] = true; });
         setGroups(out, (r[2] || []).map(function (g) { return { id: g.id, name: g.name, children: (g.children || []).map(function (c) { return c.id; }) }; }), devRaw);
         return out;
       });
@@ -174,7 +173,7 @@ geotab.addin.safetyChart = function () {
     devNames.forEach(function (n, i) { devices['b' + (i + 1)] = n; });
     drvNames.forEach(function (n, i) { drivers['u' + (i + 1)] = n; });
     // 項目ごとの1日あたりの件数の目安（全体）
-    var rate = { tailgate: 9, stop: 4, distract: 7, lookdown: 5, phone: 1.5, yawn: 3.5, drink: 4, fcw: 2, headturn: 1.2, fatigue: 0.8, smoke: 0.6, seatbelt: 0.7, lane: 0.9, speedsign: 0.5, cover: 0.3, cabin: 0.6, roadadj: 0.4, button: 0.2 };
+    var rate = { tailgate: 9, stop: 4, distract: 7, lookdown: 5, headturn: 1.5, phone: 1.5, seatbelt: 0.8, yawn: 3.5, drink: 4, smoke: 0.7, fatigue: 0.9, eyerub: 1.1, dismount: 0.2, cabin: 0.6, speedsign: 0.5 };
     var devW = devNames.map(function () { return 0.4 + rnd() * 1.6; }), sumW = devW.reduce(function (a, b) { return a + b; }, 0);
     for (var day = jstMidnight(p.prevFrom); day < p.to; day += DAY) {
       var dow = new Date(day + JST).getUTCDay(), f = dow === 0 ? 0.35 : dow === 6 ? 0.6 : 1;
@@ -207,7 +206,6 @@ geotab.addin.safetyChart = function () {
   function filtered(from, to) {
     return data.events.filter(function (e) {
       if (e.t < from || e.t > to) return false;
-      if (!view.status && e.cat.status) return false;
       if (view.group && !inGroup(e.devId)) return false;
       if (view.driver && e.drvId !== view.driver) return false;
       if (view.device && e.devId !== view.device) return false;
@@ -229,6 +227,8 @@ geotab.addin.safetyChart = function () {
     renderTable(cur, prev);
   }
 
+  // MyGeotab にその項目のルールがない（＝この画面では数えられない）か
+  function noRule(cat) { return !!(data && data.hasRule && !data.hasRule[cat.key]); }
   function countByCat(list) {
     var m = {}; list.forEach(function (e) { m[e.cat.key] = (m[e.cat.key] || 0) + 1; }); return m;
   }
@@ -251,7 +251,8 @@ geotab.addin.safetyChart = function () {
     cur.forEach(function (e) { var k = seriesOf(e.cat).key; sByS[k] = (sByS[k] || 0) + 1; });
     $('sc-legend').innerHTML = SERIES.map(function (s) {
       return '<button type="button" data-key="' + s.key + '" class="' + (view.hidden[s.key] ? 'off' : '') + '" aria-pressed="' + !view.hidden[s.key] + '"' +
-        ' title="クリックで表示／非表示">' + '<i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b>' + num(sByS[s.key] || 0) + '</b></button>';
+        ' title="' + (noRule(s) ? 'MyGeotabにこの項目のルールがないため数えられません' : 'クリックで表示／非表示') + '">' +
+        '<i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b>' + (noRule(s) ? '－' : num(sByS[s.key] || 0)) + '</b></button>';
     }).join('');
   }
 
@@ -387,11 +388,7 @@ geotab.addin.safetyChart = function () {
         '<td class="num ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + num(d) + '</td></tr>';
     }
     SERIES.forEach(function (s) {
-      if (s.key !== 'other') { rows += row(s.label, s.color, a[s.key] || 0, b[s.key] || 0); return; }
-      var subs = CATS.filter(function (c) { return !c.color && (view.status || !c.status) && ((a[c.key] || 0) + (b[c.key] || 0)); });
-      var na = 0, nb = 0; subs.forEach(function (c) { na += a[c.key] || 0; nb += b[c.key] || 0; });
-      rows += row(s.label, s.color, na, nb);
-      subs.sort(function (x, y) { return (a[y.key] || 0) - (a[x.key] || 0); }).forEach(function (c) { rows += row(c.label, null, a[c.key] || 0, b[c.key] || 0, true); });
+      rows += row(s.label + (noRule(s) ? '（対応するルールなし）' : ''), s.color, a[s.key] || 0, b[s.key] || 0);
     });
     $('sc-table').innerHTML = rows;
   }
@@ -447,7 +444,6 @@ geotab.addin.safetyChart = function () {
     $('sc-group').addEventListener('change', function () { view.group = this.value; save('group', view.group); fillSelects(); render(); });
     $('sc-driver').addEventListener('change', function () { view.driver = this.value; render(); });
     $('sc-device').addEventListener('change', function () { view.device = this.value; render(); });
-    $('sc-status').addEventListener('change', function () { view.status = this.checked; save('status', view.status); render(); });
     $('sc-legend').addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b) return;
       var k = b.getAttribute('data-key');
@@ -480,7 +476,6 @@ geotab.addin.safetyChart = function () {
       var d = load('days', null); if (d) $('sc-days').value = d;
       view.hidden = load('hidden', {}) || {};
       view.group = load('group', '') || '';   // 前回選んだグループ
-      view.status = !!load('status', false); $('sc-status').checked = view.status;
       view.by = load('by', 'driver') === 'device' ? 'device' : 'driver';
       Array.prototype.forEach.call(root.querySelectorAll('.sc-seg button'), function (x) { x.classList.toggle('on', x.getAttribute('data-by') === view.by); });
       if (!bound) { bind(); bound = true; }

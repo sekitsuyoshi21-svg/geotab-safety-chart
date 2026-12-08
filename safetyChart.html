@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Geotab安全機能表示</title>
-  <link rel="stylesheet" href="safetyChart.css?v=1.1.0">
+  <link rel="stylesheet" href="safetyChart.css?v=1.2.0">
 </head>
 <body>
 <div id="safetyChart">
@@ -36,7 +36,6 @@
     <label>車両
       <select id="sc-device" class="sc-wide"><option value="">すべての車両</option></select>
     </label>
-    <label class="sc-check"><input type="checkbox" id="sc-status"> カメラの状態も含める</label>
   </section>
 
   <div id="sc-msg" class="sc-msg" hidden></div>
@@ -79,11 +78,11 @@
 
   <footer class="sc-foot">
     <p>※ MyGeotab のルール（例外イベント）から、GO Focus（カメラ）が検知したものだけを数えています。車両の機器（急ブレーキ等）やモービルアイ（ME）の警報は含みません。</p>
-    <p>※ 項目の名前と分け方は「ビデオ → ビデオイベント」の分類に合わせています。8項目より多い分は「その他」にまとめています（グラフにカーソルを置くと内訳を表示）。</p>
+    <p>※ 項目の名前は「ビデオ → ビデオイベント」の分類に合わせています。MyGeotab に対応するルールがない項目は「－」と表示し、数えられません（カメラが検知していても、ルールがないと例外イベントとして記録されないため）。</p>
   </footer>
 
   <div id="sc-tip" class="sc-tip" hidden></div>
 </div>
-<script src="safetyChart.js?v=1.1.0"></script>
+<script src="safetyChart.js?v=1.2.0"></script>
 </body>
 </html>
