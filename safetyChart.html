@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Geotab安全機能表示</title>
-  <link rel="stylesheet" href="safetyChart.css?v=1.0.2">
+  <link rel="stylesheet" href="safetyChart.css?v=1.1.0">
 </head>
 <body>
 <div id="safetyChart">
@@ -26,6 +26,9 @@
         <option value="30" selected>過去30日間</option>
         <option value="90">過去90日間</option>
       </select>
+    </label>
+    <label>グループ
+      <select id="sc-group" class="sc-wide"><option value="">すべてのグループ</option></select>
     </label>
     <label>運転手
       <select id="sc-driver" class="sc-wide"><option value="">すべての運転手</option></select>
@@ -81,6 +84,6 @@
 
   <div id="sc-tip" class="sc-tip" hidden></div>
 </div>
-<script src="safetyChart.js?v=1.0.2"></script>
+<script src="safetyChart.js?v=1.1.0"></script>
 </body>
 </html>

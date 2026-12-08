@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.0.2';
+  var VERSION = '1.1.0';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
@@ -54,7 +54,7 @@ geotab.addin.safetyChart = function () {
   // ---------- 状態 ----------
   var api = null, state = null, demo = false, bound = false, loading = false;
   var data = null;            // { events, devices, drivers, from, to, prevFrom, days }
-  var view = { hidden: {}, by: 'driver', driver: '', device: '', status: false };
+  var view = { hidden: {}, by: 'driver', group: '', driver: '', device: '', status: false };
   var storageKey = 'safetyChart:demo';
   var root = null;
 
@@ -95,25 +95,65 @@ geotab.addin.safetyChart = function () {
       var groups = state && state.getGroupFilter ? state.getGroupFilter() : null;
       var calls = [
         ['Get', { typeName: 'Device', search: groups && groups.length ? { groups: groups } : {}, resultsLimit: 5000 }],
-        ['Get', { typeName: 'User', search: { isDriver: true }, resultsLimit: 5000 }]
+        ['Get', { typeName: 'User', search: { isDriver: true }, resultsLimit: 5000 }],
+        ['Get', { typeName: 'Group', resultsLimit: 10000 }]
       ];
       sel.forEach(function (x) {
         calls.push(['Get', { typeName: 'ExceptionEvent', search: { ruleSearch: { id: x.rule.id }, fromDate: new Date(p.prevFrom).toISOString(), toDate: new Date(p.to).toISOString() }, resultsLimit: 50000 }]);
       });
       return multi(calls).then(function (r) {
-        var devices = {}, drivers = {}, events = [];
-        (r[0] || []).forEach(function (d) { devices[d.id] = d.name || d.id; });
+        var devices = {}, drivers = {}, events = [], devRaw = {};
+        (r[0] || []).forEach(function (d) { devices[d.id] = d.name || d.id; devRaw[d.id] = (d.groups || []).map(function (g) { return g.id; }); });
         // 運転手の名前：j21 では「名（First name）」の欄に苗字が入っているため「名の欄 → 姓の欄」の順
         (r[1] || []).forEach(function (u) { drivers[u.id] = ((u.firstName || '') + ' ' + (u.lastName || '')).trim() || u.name || u.id; });
         sel.forEach(function (x, i) {
-          (r[2 + i] || []).forEach(function (e) {
+          (r[3 + i] || []).forEach(function (e) {
             var dv = idOf(e.device); if (!devices[dv]) return;   // 選んだグループ以外の車両は除く
             events.push({ t: +new Date(e.activeFrom), devId: dv, drvId: idOf(e.driver), cat: x.cat });
           });
         });
-        return { events: dedupe(events), devices: devices, drivers: drivers };
+        var out = { events: dedupe(events), devices: devices, drivers: drivers };
+        setGroups(out, (r[2] || []).map(function (g) { return { id: g.id, name: g.name, children: (g.children || []).map(function (c) { return c.id; }) }; }), devRaw);
+        return out;
       });
     });
+  }
+
+  // ---------- グループ（v1.1.0） ----------
+  // 車両に設定したグループ（営業所・会社など）。上位のグループを選ぶと下位のグループの車両も含む。
+  // Geotab標準の仕組み用グループ（GroupCompanyId など）と、車両が1台もないグループは選択肢に出さない。
+  function setGroups(d, list, devRaw) {
+    var byId = {}, parent = {};
+    list.forEach(function (g) { byId[g.id] = g; });
+    list.forEach(function (g) { g.children.forEach(function (c) { parent[c] = g.id; }); });
+    var devGroups = {}, count = {};
+    Object.keys(devRaw).forEach(function (dv) {
+      var set = {};
+      devRaw[dv].forEach(function (gid) { for (var g = gid, k = 0; g && k < 30; g = parent[g], k++) set[g] = 1; });
+      devGroups[dv] = set;
+      Object.keys(set).forEach(function (g) { count[g] = (count[g] || 0) + 1; });
+    });
+    var builtin = /^Group\w*Id$/, opts = [];
+    function walk(gid, depth) {
+      var g = byId[gid]; if (!g) return;
+      var show = !builtin.test(gid) && count[gid];
+      if (show) opts.push({ id: gid, name: g.name || gid, depth: depth, n: count[gid] });
+      g.children.map(function (c) { return byId[c]; }).filter(Boolean)
+        .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ja'); })
+        .forEach(function (c) { walk(c.id, show ? depth + 1 : depth); });
+    }
+    list.filter(function (g) { return !parent[g.id]; }).forEach(function (g) { walk(g.id, 0); });
+    d.groups = opts; d.devGroups = devGroups;
+  }
+  function inGroup(devId) { return !view.group || !!((data.devGroups || {})[devId] || {})[view.group]; }
+  function fillGroups() {
+    var sel = $('sc-group'), gs = data.groups || [];
+    sel.innerHTML = '<option value="">すべてのグループ</option>' + gs.map(function (g) {
+      return '<option value="' + esc(g.id) + '">' + new Array(g.depth + 1).join('　') + esc(g.name) + '（' + g.n + '台）</option>';
+    }).join('');
+    sel.value = gs.some(function (g) { return g.id === view.group; }) ? view.group : '';
+    view.group = sel.value;
+    sel.disabled = !gs.length;
   }
   function dedupe(events) {
     events.sort(function (a, b) { return a.devId < b.devId ? -1 : a.devId > b.devId ? 1 : a.cat.key < b.cat.key ? -1 : a.cat.key > b.cat.key ? 1 : a.t - b.t; });
@@ -148,7 +188,15 @@ geotab.addin.safetyChart = function () {
         }
       });
     }
-    return Promise.resolve({ events: events, devices: devices, drivers: drivers });
+    var out = { events: events, devices: devices, drivers: drivers }, devRaw = {};
+    Object.keys(devices).forEach(function (id, i) { devRaw[id] = [i < 4 ? 'g11' : i < 7 ? 'g12' : 'g2']; });
+    setGroups(out, [
+      { id: 'GroupCompanyId', name: '会社', children: ['g1', 'g2'] },
+      { id: 'g1', name: 'デモ運輸', children: ['g11', 'g12'] },
+      { id: 'g11', name: '名古屋営業所', children: [] }, { id: 'g12', name: '小牧営業所', children: [] },
+      { id: 'g2', name: 'デモ物流', children: [] }
+    ], devRaw);
+    return Promise.resolve(out);
   }
 
   // ---------- 集計 ----------
@@ -160,6 +208,7 @@ geotab.addin.safetyChart = function () {
     return data.events.filter(function (e) {
       if (e.t < from || e.t > to) return false;
       if (!view.status && e.cat.status) return false;
+      if (view.group && !inGroup(e.devId)) return false;
       if (view.driver && e.drvId !== view.driver) return false;
       if (view.device && e.devId !== view.device) return false;
       return true;
@@ -364,7 +413,8 @@ geotab.addin.safetyChart = function () {
   // ---------- 絞り込みの選択肢 ----------
   function fillSelects() {
     var dr = {}, dv = {};
-    data.events.forEach(function (e) { dr[e.drvId || 'UnknownDriverId'] = 1; dv[e.devId] = 1; });
+    // 選んだグループの車両・運転手だけを選択肢に出す
+    data.events.forEach(function (e) { if (!inGroup(e.devId)) return; dr[e.drvId || 'UnknownDriverId'] = 1; dv[e.devId] = 1; });
     function opts(sel, keys, kind, allLabel, cur) {
       var list = keys.map(function (k) { return { k: k, n: nameOf(kind, k) }; }).sort(function (a, b) { return a.n.localeCompare(b.n, 'ja'); });
       sel.innerHTML = '<option value="">' + allLabel + '</option>' + list.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.n) + '</option>'; }).join('');
@@ -383,7 +433,7 @@ geotab.addin.safetyChart = function () {
     var p = period();
     (demo ? loadDemo(p) : loadLive(p)).then(function (d) {
       data = Object.assign(d, p);
-      fillSelects(); render();
+      fillGroups(); fillSelects(); render();
       if (!demo && !d.events.length) showMsg('この期間のビデオイベントはありませんでした。');
     }).catch(function (e) {
       showMsg('読み込めませんでした：' + (e && e.message || e), true);
@@ -394,6 +444,7 @@ geotab.addin.safetyChart = function () {
   function bind() {
     $('sc-refresh').addEventListener('click', refresh);
     $('sc-days').addEventListener('change', function () { save('days', $('sc-days').value); refresh(); });
+    $('sc-group').addEventListener('change', function () { view.group = this.value; save('group', view.group); fillSelects(); render(); });
     $('sc-driver').addEventListener('change', function () { view.driver = this.value; render(); });
     $('sc-device').addEventListener('change', function () { view.device = this.value; render(); });
     $('sc-status').addEventListener('change', function () { view.status = this.checked; save('status', view.status); render(); });
@@ -428,6 +479,7 @@ geotab.addin.safetyChart = function () {
     return ready.then(function () {
       var d = load('days', null); if (d) $('sc-days').value = d;
       view.hidden = load('hidden', {}) || {};
+      view.group = load('group', '') || '';   // 前回選んだグループ
       view.status = !!load('status', false); $('sc-status').checked = view.status;
       view.by = load('by', 'driver') === 'device' ? 'device' : 'driver';
       Array.prototype.forEach.call(root.querySelectorAll('.sc-seg button'), function (x) { x.classList.toggle('on', x.getAttribute('data-by') === view.by); });
