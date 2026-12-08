@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
@@ -231,10 +231,11 @@ geotab.addin.safetyChart = function () {
     });
     return { v: v, sub: sub, total: list.length };
   }
+  // 目盛りは4本。1目盛りが 1・2・5・10… のきりのよい整数になるように上限を決める（v1.0.1：38・25 のような目盛りを避ける）
   function niceMax(m) {
-    if (m <= 5) return 5;
-    var p = Math.pow(10, Math.floor(Math.log10(m))), n = m / p;
-    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+    var raw = Math.max(1, m / 4), p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+    var step = (n <= 1 ? 1 : n <= 1.5 && p >= 10 ? 1.5 : n <= 2 ? 2 : n <= 2.5 && p >= 10 ? 2.5 : n <= 5 ? 5 : 10) * p;
+    return step * 4;
   }
   // 上（横棒は右）の角だけ丸めた四角
   function barPath(x, y, w, h, r, horiz) {
