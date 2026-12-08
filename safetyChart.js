@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
@@ -253,7 +253,9 @@ geotab.addin.safetyChart = function () {
       return '<button type="button" data-key="' + s.key + '" class="' + (view.hidden[s.key] ? 'off' : '') + '" aria-pressed="' + !view.hidden[s.key] + '"' +
         ' title="' + (noRule(s) ? 'MyGeotabにこの項目のルールがないため数えられません' : 'クリックで表示／非表示') + '">' +
         '<i style="background:' + s.color + '"></i>' + esc(s.label) + ' <b>' + (noRule(s) ? '－' : num(sByS[s.key] || 0)) + '</b></button>';
-    }).join('');
+    }).join('') +
+      // v1.3.0：まとめて表示・非表示
+      '<span class="sc-legend-all"><button type="button" data-act="all">全て表示</button><button type="button" data-act="none">全てクリア</button></span>';
   }
 
   // 期間の区切り：30日以下は日別、それより長いと週別（月曜はじまり）
@@ -308,6 +310,7 @@ geotab.addin.safetyChart = function () {
     return h + '<div class="sum"><span>合計</span><span>' + num(st.total) + '件</span></div>';
   }
 
+  function emptyMsg() { return '<div class="sc-empty">' + (visibleSeries().length ? 'この条件のビデオイベントはありません' : '表示する項目を選んでください（上の項目のボタン、または「全て表示」）') + '</div>'; }
   function renderTime(list) {
     var el = $('sc-time'), bs = buckets(), W = Math.max(320, el.clientWidth || 800), H = 300;
     var m = { l: 40, r: 8, t: 18, b: 26 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
@@ -342,7 +345,7 @@ geotab.addin.safetyChart = function () {
       s += '<rect class="hit" data-i="' + i + '" data-c="time" x="' + (m.l + step * i) + '" y="' + m.t + '" width="' + step + '" height="' + ih + '"/>';
     });
     s += '</svg>';
-    el.innerHTML = list.length ? s : '<div class="sc-empty">この条件のビデオイベントはありません</div>';
+    el.innerHTML = list.length ? s : emptyMsg();
     el._tips = tipRows;
   }
 
@@ -350,7 +353,7 @@ geotab.addin.safetyChart = function () {
     var el = $('sc-rank'), by = view.by, groups = {};
     list.forEach(function (e) { var k = by === 'driver' ? (e.drvId || 'UnknownDriverId') : e.devId; (groups[k] = groups[k] || []).push(e); });
     var keys = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; }).slice(0, 15);
-    if (!keys.length) { el.innerHTML = '<div class="sc-empty">この条件のビデオイベントはありません</div>'; return; }
+    if (!keys.length) { el.innerHTML = emptyMsg(); return; }
     var W = Math.max(320, el.clientWidth || 800), rowH = 26, m = { l: Math.min(170, W * 0.32), r: 48, t: 4 };
     var H = m.t + keys.length * rowH + 22, iw = W - m.l - m.r;
     var stacks = keys.map(function (k) { return stackOf(groups[k]); });
@@ -446,9 +449,10 @@ geotab.addin.safetyChart = function () {
     $('sc-device').addEventListener('change', function () { view.device = this.value; render(); });
     $('sc-legend').addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b) return;
-      var k = b.getAttribute('data-key');
-      if (view.hidden[k]) delete view.hidden[k]; else view.hidden[k] = true;
-      if (visibleSeries().length === 0) delete view.hidden[k];   // 全部消さない
+      var act = b.getAttribute('data-act'), k = b.getAttribute('data-key');
+      if (act === 'all') view.hidden = {};
+      else if (act === 'none') { view.hidden = {}; SERIES.forEach(function (s) { view.hidden[s.key] = true; }); }
+      else if (view.hidden[k]) delete view.hidden[k]; else view.hidden[k] = true;
       save('hidden', view.hidden); render();
     });
     root.querySelector('.sc-seg').addEventListener('click', function (ev) {

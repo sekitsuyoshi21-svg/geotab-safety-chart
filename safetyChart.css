@@ -84,3 +84,8 @@
   #safetyChart .sc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #safetyChart .sc-filters select.sc-wide { min-width: 150px; }
 }
+
+/* 全て表示・全てクリア（v1.3.0） */
+#safetyChart .sc-legend-all { margin-left: auto; display: inline-flex; gap: 6px; }
+#safetyChart .sc-legend .sc-legend-all button { border-color: #1f5fae; color: #1f5fae; font-weight: 600; padding: 3px 12px; }
+#safetyChart .sc-legend .sc-legend-all button:hover { background: #e3ecf8; }
