@@ -22,6 +22,8 @@
 #safetyChart .sc-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-weight: 600; color: var(--ink2); }
 #safetyChart .sc-filters select { font: inherit; font-size: 14px; color: var(--ink); padding: 5px 8px; border: 1px solid #b9c3cf; border-radius: 6px; background: #fff; min-width: 130px; }
 #safetyChart .sc-filters select.sc-wide { min-width: 200px; }
+/* v1.4.1：「地図で見る」「更新」を絞り込みの欄の右端に置く */
+#safetyChart .sc-filter-btns { display: flex; gap: 8px; margin-left: auto; }
 #safetyChart .sc-filters .sc-check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 7px; color: var(--ink); font-weight: 500; }
 
 #safetyChart .sc-msg { background: #fff4e5; border: 1px solid #f3c27a; color: #6b4200; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }

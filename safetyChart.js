@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------

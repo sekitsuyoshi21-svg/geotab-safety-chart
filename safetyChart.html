@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Geotab安全機能</title>
-  <link rel="stylesheet" href="safetyChart.css?v=1.4.0">
+  <link rel="stylesheet" href="safetyChart.css?v=1.4.1">
 </head>
 <body>
 <div id="safetyChart">
@@ -15,8 +15,6 @@
     </div>
     <div class="sc-head-right">
       <span id="sc-source" class="sc-badge">読み込み中</span>
-      <button type="button" id="sc-tomap" class="sc-btn" title="今の期間・グループ・運転手・車両と、表示している項目で、ヒートマップダッシュボードの地図を開きます">地図で見る</button>
-      <button type="button" id="sc-refresh" class="sc-btn sc-primary">更新</button>
     </div>
   </header>
 
@@ -37,6 +35,10 @@
     <label>車両
       <select id="sc-device" class="sc-wide"><option value="">すべての車両</option></select>
     </label>
+    <div class="sc-filter-btns">
+      <button type="button" id="sc-tomap" class="sc-btn" title="今の期間・グループ・運転手・車両と、表示している項目で、ヒートマップダッシュボードの地図を開きます">地図で見る</button>
+      <button type="button" id="sc-refresh" class="sc-btn sc-primary">更新</button>
+    </div>
   </section>
 
   <div id="sc-msg" class="sc-msg" hidden></div>
@@ -84,6 +86,6 @@
 
   <div id="sc-tip" class="sc-tip" hidden></div>
 </div>
-<script src="safetyChart.js?v=1.4.0"></script>
+<script src="safetyChart.js?v=1.4.1"></script>
 </body>
 </html>
