@@ -10,7 +10,7 @@ geotab.addin = geotab.addin || {};
 geotab.addin.safetyChart = function () {
   'use strict';
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var DAY = 86400000, JST = 9 * 3600000;
 
   // ---------- 項目（ビデオ → ビデオイベント の分類に合わせる） ----------
@@ -440,9 +440,39 @@ geotab.addin.safetyChart = function () {
     }).then(function () { loading = false; btn.disabled = false; btn.textContent = '更新'; });
   }
 
+  // ---------- ヒートマップダッシュボードへ（v1.4.0） ----------
+  // 同じ github.io のサイトにあるヒートマップダッシュボードに、今の条件をブラウザーに書いてから移動する。
+  // ヒートマップダッシュボードは開いたときに読んで消す（10分より古いものは使わない）。
+  var HEATMAP_PAGE = 'addin-camera_safety_dashboard-cameraSafety', HANDOFF_KEY = 'j21:handoff:heatmap';
+  function toHeatmap() {
+    if (!data) return;
+    var vis = visibleSeries();
+    if (!vis.length) { showMsg('地図に出す項目を選んでください（上の項目のボタン、または「全て表示」）。', true); return; }
+    var who = [];
+    if (view.driver) who.push(nameOf('driver', view.driver));
+    if (view.device) who.push(nameOf('device', view.device));
+    if (!who.length && view.group) {
+      var g = (data.groups || []).filter(function (x) { return x.id === view.group; })[0];
+      if (g) who.push(g.name);
+    }
+    var req = {
+      src: 'safetyChart', from: data.from, to: data.to, ts: Date.now(),
+      group: view.group || '', drv: view.driver || '', dev: view.device || '',
+      types: vis.map(function (s) { return s.key; }), name: who.join('・')
+    };
+    try { localStorage.setItem(HANDOFF_KEY, JSON.stringify(req)); } catch (e) { /* 保存できなくても移動だけはする */ }
+    var moved = false;
+    if (!demo && state && typeof state.gotoPage === 'function') {
+      try { state.gotoPage(HEATMAP_PAGE); moved = true; } catch (e) { moved = false; }
+    }
+    if (!moved) showMsg(demo ? 'デモ表示のため移動しません（MyGeotabの中では、ヒートマップダッシュボードがこの条件で開きます）。'
+      : '自動で移動できませんでした。左のメニューから「ヒートマップダッシュボード」を開いてください（10分以内なら、この条件で表示されます）。', !demo);
+  }
+
   var resizeTimer = null;
   function bind() {
     $('sc-refresh').addEventListener('click', refresh);
+    $('sc-tomap').addEventListener('click', toHeatmap);
     $('sc-days').addEventListener('change', function () { save('days', $('sc-days').value); refresh(); });
     $('sc-group').addEventListener('change', function () { view.group = this.value; save('group', view.group); fillSelects(); render(); });
     $('sc-driver').addEventListener('change', function () { view.driver = this.value; render(); });
